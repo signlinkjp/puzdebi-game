@@ -36,9 +36,9 @@
 6. 全試験の結果と確認者・ビルド対象SHAを `acceptance-report.md` に記載。配布承認後、レビューしたHTMLの `shasum -a 256 Puzdebi/www/index.html | awk '{print $1}' > release-approved.sha256` を作成。ゲートは手動承認・SHA一致確認のみで、試験合格そのものを保証しない。
 7. XcodeでProduct > Archive、OrganizerのDistribute AppからTestFlight内部テスト用としてアップロード。処理後にApp Store Connectで内部テスター割当。外部配布やApp Store公開は別途判断。追加費用やGitHub Actions利用量を確認してから実行する。
 
-## 現時点（2026-12-05 深夜・Pickle 点検後）
-- 本体v0.3.0は `Puzdebi/www/index.html` に統合済み。No.008適用後のSHA-256は `2795553a71a5e9ba6889ed9520909b942d24fbf9de040777e2a52e1c77da81f6`。ノードテスト4本 PASS、Chromium 実ブラウザで JS エラー0。
-- Bundle ID を実IDへ変更済み、配布ゲート通過済み（`release-approved.sha256`）。
+## 現時点（2026-12-06 未明・No.009 点検後）
+- 本体v0.3.0は `Puzdebi/www/index.html` に統合済み。No.009適用後のSHA-256は `439c22036226c64e7cc8ebcfcdbaa5947ceaa93127e7aaf46033fe8c98f94f21`。ノードテスト4本 PASS、Chromium 実ブラウザで JS エラー0。
+- Bundle ID を実IDへ変更済み、配布ゲート通過済み（`release-approved.sha256`）、`CURRENT_PROJECT_VERSION = 3`。
 - 未確認: Mac/Xcode での Archive、WKWebView の永続保存・音・復帰、iPhone 実機。
 - 参照旧作（v0.2.3）のZIPはこのリポジトリには含めず、`reference/old-source-sha256.txt` で同一性だけを残している。
 
@@ -55,3 +55,11 @@ Apple公式: https://developer.apple.com/jp/support/upcoming-requirements/requir
 - 新SHA-256 `2795553a71a5e9ba6889ed9520909b942d24fbf9de040777e2a52e1c77da81f6` で `release-approved.sha256` を更新。CURRENT_PROJECT_VERSION = 2。
 - 試験: `node tests/test-final.cjs` / `test-app-vm.cjs` / `test-reload.cjs` / `test-items.cjs`（No.008用1960ケース）すべてPASS、Chromium実ブラウザでJSエラー0。詳細は `acceptance-report.md` の No.008 追記。
 - TestFlight は `.github/workflows/ios-testflight.yml` を `signing=manual` / `upload=yes` / `build_number=2` で1回発火する。
+
+## No.009 進捗（2026-12-06）
+- ホーム画面（`PUZZLE de BINGO!!` / NORMAL・PRACTICE / START! / 設定）、GAME OVER の「もう一度プレイ」＋「ホームへ」、共有設定（言語 JA/EN・演出・BGM・効果音・AUTO/MANUAL）、遊び方・プライバシーポリシー・アプリ情報（Version 0.3.0）を統合。言語と通常設定は `puzdebi-ui-preferences-v1` でモード共通、ゲームデータはモード別のまま。
+- 新SHA-256 `439c22036226c64e7cc8ebcfcdbaa5947ceaa93127e7aaf46033fe8c98f94f21` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 3`。
+- 試験: `node tests/test-final.cjs` / `test-app-vm.cjs` / `test-reload.cjs` / `test-items.cjs` すべてPASS、Chromium（390×844）で43チェックPASS・JSエラー0、No.008回帰（アイテム爆風・得点トースト）PASS。詳細は `acceptance-report.md` の No.009 追記。
+- 点検時の微修正2点: 設定の抽選モード `select` の文字切れ（`AUTO`→`AUT`）を修正、英語起動時の初期案内 `BINGOを作ろう！` を翻訳。
+- TestFlight は `.github/workflows/ios-testflight.yml` を `signing=manual` / `upload=yes` / `build_number=3` で1回発火する。
+- 未対応: 公開用プライバシーポリシーURLとサポート窓口（`docs/NO009-privacy-policy-draft.html` はドラフト）。App Store 提出前に必要。

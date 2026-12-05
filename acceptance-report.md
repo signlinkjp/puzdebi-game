@@ -164,3 +164,27 @@ B08/B09/B11、C02/C03、D03、E02–E05、E06全演出、E07、F01実時間・ST
 - 受入表の残項目（B08/B09/B11、C02/C03、D03、E02–E05、E06全演出、E07、F01実時間/STOP、F02、F04/F05、G01/G02）。
 - Xcode での Archive/署名は GitHub Actions の macOS ランナーで実行し、CI ログとIPAで確認する。
 - アイコンの帯「パスデビ」は未修正（画像の作り直しが必要、動作影響なし）。
+
+## 追記: No.009（ホーム画面・共有設定・JA/EN・オフライン情報）— 2026-12-06
+
+対象: `feat/puzdebi-home-settings-no009`（`7ddf448`）を `main` へマージした `Puzdebi/www/index.html`。
+検証環境: Linux / Node.js 22.22.0 / Chromium（Playwright、390×844 ビューポート、ヘッドレス）。Mac・Xcode・WebKit・iPhone実機は未使用。
+
+| 試験 | 結果 |
+|---|---|
+| `node tests/test-final.cjs` | PASS（5,101〜5,105 assertions、カード抽選の乱数で件数が変動） |
+| `node tests/test-app-vm.cjs` | PASS（既存の状態遷移＋No.009 ホーム復帰・カード保持・言語永続・設定/情報画面） |
+| `node tests/test-reload.cjs` | PASS |
+| `node tests/test-items.cjs` | `{"cases":1960,"scored":1114,"simultaneous":728,"chain":631,"result":"PASS"}` |
+
+実ブラウザ（`work/puzdebi-no009/test_browser_no009.py`、43チェック全PASS、JSエラー0・失敗リクエスト0）:
+初回起動でホーム（`PUZZLE de BINGO!!` / NORMAL・PRACTICE / START! / 設定）、プレイ画面（49マス・時計進行）、設定画面（言語・演出・BGM・効果音・抽選モード・遊び方・プライバシー・アプリ情報・ゲーム終了してホームへ）、JA→EN 切替と再起動後の保持、プライバシー/アプリ情報から設定へ戻る、終了確認のキャンセル（時計は設定中停止のまま、閉じると再開）と確定（ホームへ戻る）、GAME OVER の「Play again」と「⌂ Home」（スコアとカードを保持したままホームへ）、英語時の横はみ出しなし。
+No.008 回帰（`work/puzdebi-no009/test_no008_regression.py`）: アイテム爆風内の消失・範囲外の残存・アイテム起点BINGOの得点トースト、いずれも従来どおり。
+
+No.009 の点検で見つけた2点を修正（挙動・レイアウトの他要素は不変）:
+1. 設定画面の抽選モード `select` が幅不足で `AUTO` が `AUT` と切れていたため `flex:0 0 auto` を追加（`MANUAL` も全表示）。
+2. 英語設定で起動したとき、プレイ欄上部の初期案内 `BINGOを作ろう！` が日本語のままだったため、言語キャプチャ対象に `#notice` を追加。
+
+配布承認: 新しい SHA-256 `439c22036226c64e7cc8ebcfcdbaa5947ceaa93127e7aaf46033fe8c98f94f21` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 3`。
+
+未確認（実機で要確認）: iPhone/WKWebView でのホーム復帰・設定・言語切替・音・セーフエリア・オフライン起動、Xcode Archive/署名（Actions で確認）、公開用プライバシーポリシーURLとサポート窓口（`docs/NO009-privacy-policy-draft.html` はドラフトのまま未公開）。
