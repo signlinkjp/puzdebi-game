@@ -41,3 +41,5 @@ els.restartInSettings.onclick();assert.equal(els.quitConfirm!==undefined,true);e
 els.restartInSettings.onclick();els.confirmQuit.onclick();assert.equal(T.s.stage,'over');assert.equal(T.homeView,true);assert.equal(T.cardHoles(),0);assert.equal(els.settingsDialog.open,false);
 els.readySettings.onclick();els.uiLanguage.value='ja';els.uiLanguage.onchange();assert.equal(doc.documentElement.lang,'ja');els.closeSettings.onclick();
 console.log('PASS No.009 home carry preservation, language persistence, shared preferences, settings/info navigation, quit/cancel');
+
+T.selectGameMode('normal');T.startRun();assert.equal(T.s.life,12);T.s.life=11;T.recovery(0,3);assert.equal(T.s.life,12);T.s.last=T.s.card[0];T.s.drawn=[T.s.last];T.s.pending={n:75,remaining:3000,due:null};T.render();assert.equal(els.ballnum.textContent,T.s.last);assert(els.lastDrawLabel.textContent.includes('✓'));assert(els.history.textContent.includes('-'));console.log('PASS No.010 life cap and draw result during next draw');
