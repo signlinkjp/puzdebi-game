@@ -63,3 +63,11 @@ Apple公式: https://developer.apple.com/jp/support/upcoming-requirements/requir
 - 点検時の微修正2点: 設定の抽選モード `select` の文字切れ（`AUTO`→`AUT`）を修正、英語起動時の初期案内 `BINGOを作ろう！` を翻訳。
 - TestFlight は `.github/workflows/ios-testflight.yml` を `signing=manual` / `upload=yes` / `build_number=3` で1回発火する。
 - 未対応: 公開用プライバシーポリシーURLとサポート窓口（`docs/NO009-privacy-policy-draft.html` はドラフト）。App Store 提出前に必要。
+
+## No.010 進捗（2026-12-06）
+- ポップなホーム（放射グラデーション＋BINGOボール）、ビンゴ時のユーザー録音ボイス、直前の抽選結果の残表示（`前回：N-41 ✓ 一致`・球の色・一致マスの枠・`O-66 · N-41` 形式の履歴）、初期/上限ライフ12を統合。
+- 縦画面（〜570px）はBINGO欄を盤面の上、横画面は従来の左右2カラム。チャッピーの2ブランチ（`a904c5f` / `370a8ec`）は親子ではなく別分岐だったため、両方の機能を和集合にした。
+- 新SHA-256 `b9754d1942065102959e425344bbf4742682b336a25257680d0d9a3db92897bd` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 4`。
+- 試験: Node 4本すべてPASS（`test-final` 5,093 assertions）、Chromium 4サイズでJSエラー0、練習モードの実抽選まで確認。詳細は `docs/NO010-implementation-report.md` と `acceptance-report.md` の No.010 追記。
+- TestFlight は `.github/workflows/ios-testflight.yml` を `signing=manual` / `upload=yes` / `build_number=4` で1回発火する。
+- 未対応: 実機でのボイス再生確認。公開用プライバシーポリシーURLとサポート窓口（`docs/NO009-privacy-policy-draft.html` はドラフト）は App Store 提出前に必要。
