@@ -37,7 +37,7 @@
 7. XcodeでProduct > Archive、OrganizerのDistribute AppからTestFlight内部テスト用としてアップロード。処理後にApp Store Connectで内部テスター割当。外部配布やApp Store公開は別途判断。追加費用やGitHub Actions利用量を確認してから実行する。
 
 ## 現時点（2026-12-05 深夜・Pickle 点検後）
-- 本体v0.3.0は `Puzdebi/www/index.html` に統合済み（SHA-256 `06947d75…`）。ノードテスト3本 PASS、Chromium 実ブラウザで JS エラー0。
+- 本体v0.3.0は `Puzdebi/www/index.html` に統合済み。No.008適用後のSHA-256は `2795553a71a5e9ba6889ed9520909b942d24fbf9de040777e2a52e1c77da81f6`。ノードテスト4本 PASS、Chromium 実ブラウザで JS エラー0。
 - Bundle ID を実IDへ変更済み、配布ゲート通過済み（`release-approved.sha256`）。
 - 未確認: Mac/Xcode での Archive、WKWebView の永続保存・音・復帰、iPhone 実機。
 - 参照旧作（v0.2.3）のZIPはこのリポジトリには含めず、`reference/old-source-sha256.txt` で同一性だけを残している。
