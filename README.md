@@ -46,3 +46,12 @@ Apple公式: https://developer.apple.com/jp/support/upcoming-requirements/requir
 
 ## No.007 進捗
 `Puzdebi/www/index.html` にv0.3.0と採用CSSを統合済み。点検結果は `acceptance-report.md`（末尾の「追記」）。配布ゲートは `release-approved.sha256` により通過する。Apple 送信はまだ（アプリレコード作成後に Actions から）。
+
+## No.008 進捗（2026-12-06）
+- 参考実装ZIPの差分3点だけを現行v0.3.0へ統合（参考HTMLは製品に入れていない）。
+  1. 設定からの終了をネイティブ `confirm()` からダイアログ内の「終了する／キャンセル」へ
+  2. アイテム発動の範囲内にある他アイテムも通常ブロックと同じく消える（追加発動なし・範囲外は残る）
+  3. アイテム起点のBINGOで各成立の獲得点と合計トーストを表示（得点加算は従来どおり1回）
+- 新SHA-256 `2795553a71a5e9ba6889ed9520909b942d24fbf9de040777e2a52e1c77da81f6` で `release-approved.sha256` を更新。CURRENT_PROJECT_VERSION = 2。
+- 試験: `node tests/test-final.cjs` / `test-app-vm.cjs` / `test-reload.cjs` / `test-items.cjs`（No.008用1960ケース）すべてPASS、Chromium実ブラウザでJSエラー0。詳細は `acceptance-report.md` の No.008 追記。
+- TestFlight は `.github/workflows/ios-testflight.yml` を `signing=manual` / `upload=yes` / `build_number=2` で1回発火する。
