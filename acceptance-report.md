@@ -188,3 +188,31 @@ No.009 の点検で見つけた2点を修正（挙動・レイアウトの他要
 配布承認: 新しい SHA-256 `439c22036226c64e7cc8ebcfcdbaa5947ceaa93127e7aaf46033fe8c98f94f21` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 3`。
 
 未確認（実機で要確認）: iPhone/WKWebView でのホーム復帰・設定・言語切替・音・セーフエリア・オフライン起動、Xcode Archive/署名（Actions で確認）、公開用プライバシーポリシーURLとサポート窓口（`docs/NO009-privacy-policy-draft.html` はドラフトのまま未公開）。
+
+## 追記: No.010（ポップなホーム・ビンゴボイス・抽選結果表示・ライフ12・縦画面レイアウト）— 2026-12-06
+
+対象: `feat/puzdebi-no010-pop-voice-life12`（`a904c5f`）を土台に `feat/puzdebi-no010-voice-layout-life12`（`370a8ec`）の縦画面レイアウトを取り込んだ `main` の `Puzdebi/www/index.html`。2本は親子ではなく別分岐のため、機能の和集合にした（詳細は `docs/NO010-implementation-report.md`）。
+検証環境: Linux / Node.js 22.22.0 / Chromium（Playwright、ヘッドレス）。Mac・Xcode・WebKit・iPhone実機は未使用。
+
+| 試験 | 結果 |
+|---|---|
+| `node tests/test-final.cjs` | PASS（5,093 assertions） |
+| `node tests/test-app-vm.cjs` | PASS（既存＋No.009 ホーム復帰・言語・設定、No.010 ライフ12のHUD/回復上限・抽選結果の残表示） |
+| `node tests/test-reload.cjs` | PASS |
+| `node tests/test-items.cjs` | `{"cases":1960,"scored":1114,"simultaneous":728,"chain":631,"result":"PASS"}` |
+| `tools/release-gate.sh`（Release相当） | PASS（承認ハッシュ一致） |
+
+実ブラウザ（390×844・320×568・844×390・430×932、JSエラー0・失敗リクエスト0）:
+- ホーム: ポップな背景＋BINGOボール、NORMAL/PRACTICE/START!/設定。全サイズでカードとボタンが画面内に収まる。
+- プレイ: 縦画面はBINGO欄が盤面の上、横画面は従来の左右2カラム。HUDは `12/12`・練習は `∞`。
+- 練習モードで連鎖→抽選まで実走し、`前回：N-41 ✓ 一致`、球の色（N）、一致マスの枠、`抽選：O-66 · N-41` を確認。MANUAL時もSTART/STOPとメモが重ならない。
+- 設定の開閉と JA→EN→JA 切替（`BINGOを作ろう！` / `Make BINGO!`）を確認。
+- 埋め込みビンゴボイスは `decodeAudioData` で 0.7399秒・44.1kHz・mono・peak 0.715 とデコード成功。
+
+統合時に直した点:
+1. 遊び方の「ライフは最大15」を日英とも12へ（`pop` 側の記述ゆれ）。
+2. 2カラムのサイド欄で「抽選履歴」と「引き継ぎメモ」が同じ行で重なっていたため、履歴を次行へ分離（`layout` 単体でも発生していた）。
+
+配布承認: 新しい SHA-256 `b9754d1942065102959e425344bbf4742682b336a25257680d0d9a3db92897bd` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 4`。
+
+未確認（実機で要確認）: iPhone/WKWebView でのボイス・BGM・効果音、セーフエリア、復帰、保存、オフライン起動、Xcode Archive/署名（Actions で確認）。ボイスはユーザー本人提供の録音という前提。
