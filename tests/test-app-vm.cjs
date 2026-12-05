@@ -19,7 +19,7 @@ runAt(1,12,'life');assert.equal(T.s.cardAge,2);assert.equal(T.cardHoles(),12);
 runAt(2,12,'time');assert.equal(T.s.cardAge,3);assert.equal(T.cardHoles(),12);
 T.startRun();assert.equal(T.s.recordClass,'carry');T.s.score=94000;T.save();assert.equal(T.s.best.carry,0);T.endRun('quit');assert.equal(T.s.best.carry,94000);
 T.startRun();assert.equal(T.s.recordClass,'new');T.s.score=72000;T.endRun('life');assert.equal(T.s.best.new,72000);assert.equal(T.s.best.carry,94000);
-T.startRun();assert.equal(T.s.life,12);assert.equal(els.life.textContent,'12/12');T.s.remaining=179000;T.recovery(15000,0);assert.equal(T.s.remaining,194000);T.save();assert.equal(JSON.parse(storage.get('puzdebi-final-v030-normal')).remaining,194000);
+T.startRun();assert.equal(T.s.life,10);assert.equal(els.life.textContent,'10/10');T.s.remaining=179000;T.recovery(15000,0);assert.equal(T.s.remaining,194000);T.save();assert.equal(JSON.parse(storage.get('puzdebi-final-v030-normal')).remaining,194000);
 els.opening.hidden=true;T.s.credit=5;T.s.bingoMode='manual';T.pump();assert.equal(T.s.pending,null);T.s.manualRun=true;T.pump();assert.equal(T.s.pending!==null,true);assert.equal(T.s.credit,4);T.s.manualRun=false;T.endRun('quit');assert.equal(T.s.pending,null);
 console.log('PASS cumulative threshold, life/time, score class, uncapped recovery, manual draw');
 
@@ -42,4 +42,4 @@ els.restartInSettings.onclick();els.confirmQuit.onclick();assert.equal(T.s.stage
 els.readySettings.onclick();els.uiLanguage.value='ja';els.uiLanguage.onchange();assert.equal(doc.documentElement.lang,'ja');els.closeSettings.onclick();
 console.log('PASS No.009 home carry preservation, language persistence, shared preferences, settings/info navigation, quit/cancel');
 
-T.selectGameMode('normal');T.startRun();assert.equal(T.s.life,12);T.s.life=11;T.recovery(0,3);assert.equal(T.s.life,12);T.s.last=T.s.card[0];T.s.drawn=[T.s.last];T.s.pending={n:75,remaining:3000,due:null};T.render();assert.equal(els.ballnum.textContent,T.s.last);assert(els.lastDrawLabel.textContent.includes('✓'));assert(els.history.textContent.includes('-'));console.log('PASS No.010 life cap and draw result during next draw');
+T.selectGameMode('normal');T.startRun();assert.equal(T.s.life,10);T.s.life=9;T.recovery(0,3);assert.equal(T.s.life,10);T.s.last=T.s.card[0];T.s.drawn=[T.s.last];T.s.pending={n:75,remaining:3000,due:null};T.render();assert.equal(els.ballnum.textContent,T.s.last);assert(els.lastDrawLabel.textContent.includes('✓'));assert(els.history.textContent.includes('-'));console.log('PASS No.010 life cap and draw result during next draw');

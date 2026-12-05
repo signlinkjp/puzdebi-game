@@ -6,3 +6,5 @@ function boot(state){const program=base.replace('const storage=new Map();',`cons
 let a=boot(original);assert.equal(a.T.s.stage,'over');assert.equal(a.T.s.cardAge,2);assert.equal(a.T.s.credit,0);assert.equal(a.T.s.pending,null);assert.equal(a.T.s.score,1234);
 let b=boot({...original,remaining:60000,animationRemaining:900,celebrateRemaining:0});assert.equal(b.T.s.stage,'active');assert.equal(b.T.s.pending?.n,75);assert.equal(JSON.parse(b.storage.get('puzdebi-final-v030-normal')).animationRemaining>0,true);
 console.log('PASS reload: deadline finalizes carry once, pending cancelled; chain lock persists');
+
+let c=boot({...original,remaining:60000,life:12});assert.equal(c.T.s.life,10);assert.equal(c.T.s.score,1234);console.log('PASS No.012 saved life clamps to 10, existing score preserved');
