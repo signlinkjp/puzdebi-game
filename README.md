@@ -1,0 +1,48 @@
+# PUZZLE de BINGO!! — TestFlight 準備パック
+2026-12-05 / v0.3.0 FINAL RULES対象。
+
+このリポジトリは、単一HTMLのゲームを WKWebView で包んだ iOS アプリと、GitHub Actions で TestFlight へ上げるためのワークフローをまとめたものです。ゲーム本体は `Puzdebi/www/index.html`（外部参照なし・完全オフライン）。
+
+- Bundle ID: `jp.signlink.Puzdebi`（App Store Connect 登録済み・id `FJ6C6CGP3U`）
+- 表示名: パズデビ / 版: 0.3.0
+- TestFlight: `.github/workflows/ios-testflight.yml`（手動発火のみ）
+- 配布ゲート: `tools/release-gate.sh` が `release-approved.sha256` と `Puzdebi/www/index.html` の一致を要求
+
+## Actions でビルドする手順
+
+1. Settings → Secrets and variables → Actions に7件を登録（下の「Secrets」）。
+2. Actions →「iOS TestFlight」→ Run workflow（`signing=manual` / `upload=no`）で署名と IPA 生成だけを先に確認。
+3. App Store Connect にアプリレコードを作成したら、`upload=yes` で再実行すると TestFlight に並ぶ。
+
+### Secrets
+
+| 名前 | 値 |
+|---|---|
+| `APP_STORE_CONNECT_KEY_ID` | App Store Connect の Team Key ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | 同じ画面の Issuer ID |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | `AuthKey_XXX.p8` の中身まるごと |
+| `IOS_TEAM_ID` | `TGBNH8WJV6` |
+| `IOS_DIST_CERT_P12_BASE64` | `base64 -w0 distribution-legacy.p12` |
+| `IOS_DIST_CERT_PASSWORD` | その `.p12` のパスワード |
+| `IOS_PROVISIONING_PROFILE_NAME` | `PUZZLE de BINGO App Store CI` |
+| `IOS_PROVISIONING_PROFILE_BASE64` | （任意）プロファイル本体。未設定なら ASC キーで Xcode が取得 |
+
+## 作業順序（元の指示書）
+1. 最新v0.3.0チェックポイントを入手し、同梱のNo.006仕様・34項目の受入試験を完了。保護済みv0.2.3を上書きしない。
+2. 承認レイアウトは `reference/approved-layout.css`（最初の調整版、追加カード拡大前）。元のHTMLとZIPもreferenceに隔離。v0.3.0で新設されたモード/引継ぎ/記録表示を潰さないこと。必要ならCSSを適用後に微調整し、元のレイアウトを再現。ルールやタイミングは変えない。
+3. 単一HTML完成版を `python3 tools/stage-game.py /path/to/final/index.html --with-approved-layout` でDebug用に組み込む。CSS統合済みならフラグ不要。外部ファイル依存がある場合は手動でwww配下へコピーし相対参照・全資産の検証とハッシュ対象拡張が必要。このパックは従来の自己完結HTML前提。
+4. MacのXcode 26以降・iOS 26以降SDKで `Puzdebi.xcodeproj` を開く。iOS deployment target 17.0・iPhone専用・WKWebViewローカル資産方式を暫定採用。DebugでSimulator/実機動作を確認。UIの上下安全領域、縦横、保存、離脱、音、画面ロック、復帰、無通信、全受入試験を確認する。WKWebViewのlocalStorage永続性・バックグラウンド挙動は未検証。必要ならネイティブ保存/ライフサイクル連携を追加して再テスト。
+5. App Store Connectの実在する登録に合わせて `PRODUCT_BUNDLE_IDENTIFIER` とDevelopment Teamを設定。仮ID com.example.puzdebiは使用しない。Version 0.3.0・Build 1は暫定値、既存の登録/番号を照合して決定する。アイコンは既存アートを1024pxに変換。名称・略称の最終目視確認が必要。プライバシー、年齢制限、暗号化の質問は実装実態に沿って回答する。既存アプリや証明書は変更しない。
+6. 全試験の結果と確認者・ビルド対象SHAを `acceptance-report.md` に記載。配布承認後、レビューしたHTMLの `shasum -a 256 Puzdebi/www/index.html | awk '{print $1}' > release-approved.sha256` を作成。ゲートは手動承認・SHA一致確認のみで、試験合格そのものを保証しない。
+7. XcodeでProduct > Archive、OrganizerのDistribute AppからTestFlight内部テスト用としてアップロード。処理後にApp Store Connectで内部テスター割当。外部配布やApp Store公開は別途判断。追加費用やGitHub Actions利用量を確認してから実行する。
+
+## 現時点（2026-12-05 深夜・Pickle 点検後）
+- 本体v0.3.0は `Puzdebi/www/index.html` に統合済み（SHA-256 `06947d75…`）。ノードテスト3本 PASS、Chromium 実ブラウザで JS エラー0。
+- Bundle ID を実IDへ変更済み、配布ゲート通過済み（`release-approved.sha256`）。
+- 未確認: Mac/Xcode での Archive、WKWebView の永続保存・音・復帰、iPhone 実機。
+- 参照旧作（v0.2.3）のZIPはこのリポジトリには含めず、`reference/old-source-sha256.txt` で同一性だけを残している。
+
+Apple公式: https://developer.apple.com/jp/support/upcoming-requirements/requirement-20260428a/ ; https://developer.apple.com/jp/help/app-store-connect/manage-builds/upload-builds ; https://developer.apple.com/jp/help/app-store-connect/test-a-beta-version/add-internal-testers/
+
+## No.007 進捗
+`Puzdebi/www/index.html` にv0.3.0と採用CSSを統合済み。点検結果は `acceptance-report.md`（末尾の「追記」）。配布ゲートは `release-approved.sha256` により通過する。Apple 送信はまだ（アプリレコード作成後に Actions から）。
