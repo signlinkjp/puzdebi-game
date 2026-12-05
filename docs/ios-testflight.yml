@@ -82,7 +82,16 @@ jobs:
           CODE="${{ github.event_name == 'workflow_dispatch' && inputs.build_number || '' }}"
           if [ -z "$CODE" ]; then CODE=$((100 + GITHUB_RUN_NUMBER)); fi
           echo "BUILD_NUMBER=$CODE" >> "$GITHUB_ENV"
-          VERSION=$(grep -m1 'MARKETING_VERSION' "$PROJECT/project.pbxproj" | sed 's/.*MARKETING_VERSION = \(.*\);/\1/')
+          # One project configuration per line puts several settings on the same line,
+          # so the value stops at the semicolon instead of running to the last one.
+          VERSION=$(sed -n 's/.*MARKETING_VERSION = \([0-9][0-9.]*\);.*/\1/p' "$PROJECT/project.pbxproj" | head -1)
+          case "$VERSION" in
+            [0-9]*.[0-9]*) ;;
+            *) echo "::error::cannot read MARKETING_VERSION from $PROJECT/project.pbxproj"; exit 1 ;;
+          esac
+          case "$CODE" in
+            ''|*[!0-9]*) echo "::error::build number must be digits, got '$CODE'"; exit 1 ;;
+          esac
           echo "MARKETING=$VERSION" >> "$GITHUB_ENV"
           echo "building $SCHEME $VERSION ($CODE)"
 
