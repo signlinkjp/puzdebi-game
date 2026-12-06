@@ -238,7 +238,7 @@ def demo_html():
     src = (WWW / 'index.html').read_text(encoding='utf-8')
     export = ("window.TEST={get s(){return s},set s(v){s=v;shown=v.board.slice();buildBoard();render()},"
               "startRun,finishDraw,pump,render,renderSide,endRun,resetCard,cardHoles,celebrate,"
-              "syncClock,selectGameMode,goHome,save,get homeView(){return homeView}};})();")
+              "syncClock,selectGameMode,goHome,save,playResult,Engine,clearLineFX,get homeView(){return homeView}};})();")
     anchor = '})();</script><script id="three-r147">'
     if anchor not in src:
         raise SystemExit('demo anchor missing')
@@ -435,6 +435,153 @@ def run_haptics(browser):
     srv.shutdown()
 
 
+def line_stats(page):
+    return page.evaluate("""() => {
+        const board = document.getElementById('board').getBoundingClientRect();
+        const cells = [...document.querySelectorAll('#board .tile')].map(e => {
+            const r = e.getBoundingClientRect();
+            return [r.x + r.width / 2, r.y + r.height / 2, r.width];
+        });
+        const marks = document.querySelectorAll('.tile.pb-clear').length;
+        return [...document.querySelectorAll('#lineLayer .pb-line')].map(l => {
+            const rail = l.querySelector('.pb-rail'), arrow = l.querySelector('.pb-arrow');
+            const rr = rail.getBoundingClientRect(), ar = arrow.getBoundingClientRect();
+            const cs = getComputedStyle(rail), as = getComputedStyle(arrow);
+            return {
+                cls: l.className, angle: l.style.transform, board: [board.x, board.y, board.width, board.height],
+                origin: [parseFloat(l.style.left), parseFloat(l.style.top)], width: parseFloat(l.style.width),
+                angleDeg: parseFloat(l.style.transform.split('rotate(')[1]),
+                rail: [rr.x, rr.y, rr.width, rr.height], arrow: [ar.x, ar.y, ar.width, ar.height],
+                bg: cs.backgroundImage, shadow: cs.boxShadow, transform: cs.transform,
+                height: parseFloat(cs.height), arrowOpacity: parseFloat(as.opacity), arrowStyle: parseFloat(as.width), cells, marks
+            };
+        });
+    }""")
+
+
+def perp_to_line(line, cx, cy):
+    """Distance from a cell centre to the beam's axis, in px (the beam passes the cell centres)."""
+    import math
+    angle = math.radians(line['angleDeg'])
+    x1, y1 = line['board'][0] + line['origin'][0], line['board'][1] + line['origin'][1]
+    dx, dy = math.cos(angle), math.sin(angle)
+    return abs((cx - x1) * dy - (cy - y1) * dx)
+
+
+def run_clear_line(browser):
+    """No.014: every cleared line is drawn as a bright beam ending in an arrow."""
+    print('[No.014 clear-line checks]')
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='puzdebi-line-'))
+    (tmp / 'index.html').write_text(demo_html(), encoding='utf-8')
+    srv, url = serve(tmp)
+
+    def open_page(reduced=False):
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2,
+                                  reduced_motion='reduce' if reduced else 'no-preference')
+        pg = ctx.new_page()
+        errs = watch(pg)
+        pg.goto(url)
+        pg.wait_for_timeout(700)
+        pg.evaluate('DEMO.start()')
+        pg.wait_for_timeout(2100)   # let the opening overlay finish (paused() would skip the animation)
+        return ctx, pg, errs
+
+    def play(pg, board):
+        return pg.evaluate("""(b) => { const r = TEST.Engine.turn(b); TEST.playResult(r);
+            return {frames: r.frames.length, lines: r.frames.length ? r.frames[0].lines : 0}; }""", board)
+
+    def grab(pg, ms=1200):
+        """Wait for beams and return their measurements in the same evaluation."""
+        for _ in range(int(ms / 25)):
+            d = line_stats(pg)
+            if d:
+                return d
+            pg.wait_for_timeout(25)
+        return []
+
+    def settle(pg):
+        pg.wait_for_timeout(3200)
+        return pg.evaluate("document.querySelectorAll('#lineLayer .pb-line').length")
+
+    def flat(rows):
+        return [c for row in rows for c in row]
+
+    o = 'N'   # filler: BINGO needs B-I-N-G-O in order; N cannot start it and never ends a run
+
+    # --- 1. one horizontal line (the swapped board the game resolves) ---
+    ctx, pg, errs = open_page()
+    swapped = flat(['BINGOBB'] + ['B' * 7] * 6)
+    got = play(pg, swapped)
+    ls = grab(pg)
+    ok(len(ls) >= 1, f'clear: a beam marks the matched line ({len(ls)})')
+    if ls:
+        ln = ls[0]
+        ok(ln['height'] >= 8, f'clear: beam is thick ({ln["height"]:.1f}px)')
+        ok('gradient' in ln['bg'] and ln['shadow'] != 'none', 'clear: beam has a bright gradient and a glow')
+        ok(ln['arrowStyle'] >= 12 and ln['arrowOpacity'] >= 0.5,
+           f'clear: line ends in a visible arrow ({ln["arrowStyle"]}px, opacity {ln["arrowOpacity"]:.2f})')
+        far = max(range(5), key=lambda k: abs(ln['cells'][k][0] - ln['cells'][0][0]))
+        ok(perp_to_line(ln, ln['cells'][far][0], ln['cells'][far][1]) <= 4,
+           'clear: the beam runs through the cleared cells')
+        bx, by, bw, bh = ln['board']
+        ok(bx <= ln['arrow'][0] <= bx + bw + 12, f'clear: arrow sits at the line end ({ln["arrow"][0]:.0f})')
+        ok('pb-line' in ln['cls'] and 'calm' not in ln['cls'], 'clear: normal mode uses the animated beam')
+    ok(settle(pg) == 0, 'clear: the beam is removed once the board refills')
+    ok(len(errs) == 0, 'clear: console/page errors 0' + ('' if not errs else ' -> ' + str(errs[:3])))
+    ctx.close()
+
+    # --- 2. diagonal line ---
+    ctx, pg, errs = open_page()
+    rows = [[o] * 7 for _ in range(7)]
+    for k, ch in enumerate('BINGO'):
+        rows[k][k] = ch
+    got = play(pg, flat(rows))
+    ls = grab(pg)
+    ok(len(ls) == 1 and got['lines'] == 1, f'diagonal: one beam for one diagonal BINGO ({len(ls)} beams, {got})')
+    if ls:
+        ln = ls[0]
+        ang = float(ln['angle'].split('rotate(')[1].split('deg')[0])
+        ok(40 <= abs(ang) <= 50, f'diagonal: beam is rotated along the diagonal ({ang:.1f}deg)')
+        ok(perp_to_line(ln, *ln['cells'][24][:2]) <= 5, 'diagonal: beam passes through the far cell')
+        ok(ln['arrowStyle'] >= 12, f'diagonal: arrow drawn at the diagonal end ({ln["arrowStyle"]}px)')
+    settle(pg)
+    ctx.close()
+
+    # --- 3. two lines at once ---
+    ctx, pg, errs = open_page()
+    rows = [[o] * 7 for _ in range(7)]
+    rows[0][:5] = list('BINGO')
+    rows[6][:5] = list('BINGO')
+    got = play(pg, flat(rows))
+    ls = grab(pg)
+    ok(len(ls) == 2 and got['lines'] == 2, f'combo: both cleared lines get their own beam ({len(ls)} beams, {got})')
+    if len(ls) == 2:
+        ok(abs(ls[0]['origin'][1] - ls[1]['origin'][1]) > 100, 'combo: the two beams sit on different rows')
+        ok(all(l['arrowStyle'] >= 12 for l in ls), 'combo: every beam ends in an arrow')
+    settle(pg)
+    ctx.close()
+
+    # --- 4. reduced motion / 「演出を減らす」: the line must still be shown ---
+    ctx, pg, errs = open_page(reduced=True)
+    rows = [[o] * 7 for _ in range(7)]
+    for k, ch in enumerate('BINGO'):
+        rows[k][k] = ch
+    play(pg, flat(rows))
+    ls = grab(pg)
+    ok(len(ls) == 1, f'calm: the beam is still drawn with reduced motion ({len(ls)})')
+    if ls:
+        ln = ls[0]
+        ok('calm' in ln['cls'], 'calm: beam uses the still variant')
+        ok(ln['height'] >= 8 and ln['arrowStyle'] >= 12 and ln['arrowOpacity'] >= 0.9,
+           f'calm: full-thickness beam and arrow without animation ({ln["height"]:.1f}px)')
+        ok('matrix(1,' in ln['transform'], f'calm: beam is drawn at full length ({ln["transform"]})')
+        ok(ln['marks'] >= 4, f'calm: cleared cells keep a static highlight ({ln["marks"]})')
+    ok(settle(pg) == 0, 'calm: beam cleaned up after the refill')
+    ok(len(errs) == 0, 'clear page: console/page errors 0' + ('' if not errs else ' -> ' + str(errs[:3])))
+    ctx.close()
+    srv.shutdown()
+
+
 def check_sources():
     """Static wiring checks that a browser cannot prove (Swift bridge, marker ids, offline)."""
     print('[source checks]')
@@ -467,6 +614,7 @@ def main():
         run_url(browser, 'file://' + str(WWW / 'index.html'), 'file')
         run_states(browser)
         run_haptics(browser)
+        run_clear_line(browser)
         check_sources()
         browser.close()
     print(f'\n{len(passes)} passed, {len(fails)} failed')

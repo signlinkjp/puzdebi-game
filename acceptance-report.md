@@ -260,3 +260,37 @@ No.009 の点検で見つけた2点を修正（挙動・レイアウトの他要
 配布承認: 新しい SHA-256 `2f7caecf65285cba144700183570d726d8380c94c6a3f3229bdb1bb1749488e2` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 4`（未発火）。
 
 未確認（実機で要確認）: iPhone/WKWebViewでの3D表示、バイブの体感（Simulator不可）、GPU負荷・発熱、狭い左列（138px@390）の見え方、WebKitとChromiumの描画差。SwiftはiOS SDKでの型チェック・Archiveが未実施。
+
+## 追記: No.014（消去ラインの光・終端の矢印→）— 2026-12-07
+
+対象: `main` `b9be6ce`（Build 5）を基点。トモアキさんのBuild 5実機画面収録（`ScreenRecording_12-07-2026 01-29-37…mp4`）の指摘「パズルブロック消した時のアクションが無くなってます‼️ LINEで光らせて、どのLINEで消せたか分かりやすく、LINEの終わりの光は→みたいな終わり方」への対応。**TestFlight Build 6 を発火**。
+
+### 原因（画面収録＋コード＋再現で特定）
+- 消去演出そのものはBuild 5にも存在した（`effect()` のSVGトレイル／火花／タイルの`burst`）。
+- 画面収録では消去時に**タイルのバーストも光の線も一切出ず、無反応のまま約0.3秒後に盤面が補充**されていた。Chromiumで `prefers-reduced-motion: reduce` を当てると同じ挙動を再現（`#fxlayer` が空・`.reduced .tile{animation:none!important}` でバースト停止・フレームの待ち時間だけ残る）。
+- つまり**「演出を減らす」設定またはiOSの「視差効果を減らす」が有効な端末**では、消去演出が丸ごと無効化されていた。加えて通常時でも旧ラインはSVG 1.5〜3.2単位（実寸約5〜8px）の細いポリラインが0.24秒で12%まで減光するだけで、実機では「無い」と感じる強さだった。
+- 対策として、光ラインを**軽減設定でも必ず描く**独立レイヤー（`#lineLayer`）に作り直した。
+
+### 実装
+- `tools/build-3d.py` に `pb14-clear`（CSS）と `clearLineFX()`（JS）を追加。`effect()` とは別レイヤーなので既存演出と競合しない。
+- 消去したライン（横・縦・斜め／同時複数／連鎖）ごとに、太さ セル高さ×0.19（約9〜18px）の光の帯を先頭セルから走らせ、**終端は矢印（→）**。矢印はラインの向きに回転し、0.18秒遅れでポンと出る。各消去セルに火花、始点に発光。
+- ロケットは左右（上下）2本、クロスは縦横4本の帯＋矢印、ボムは従来の衝撃波。
+- 「演出を減らす」／Reduced Motion では `.calm`：アニメーションなしで**全長の帯＋矢印を静止表示**し、消去セルに白い縁取りを付ける（情報は落とさない）。
+- 消去フレームの表示時間を 285ms→445ms（連鎖は最大640ms）に延ばし、ラインが補充で隠れる前に見えるようにした。タイルのバーストは0.24s→0.52sへ伸ばし、帯と同時に読めるようにした。
+
+### 試験（Linux / Node.js 22.22.0 / Chromium headless）
+| 試験 | 結果 |
+|---|---|
+| `node tests/test-final.cjs` | PASS（9,476 assertions） |
+| `node tests/test-app-vm.cjs` | PASS |
+| `node tests/test-reload.cjs` | PASS |
+| `node tests/test-items.cjs` | 1960 cases PASS |
+| `python3 tests/browser-3d.py` | **378 checks PASS / 0 FAIL**（No.014の23チェックを追加：横1本・斜め・2本同時・軽減モード・太さ/発光/矢印の実寸・セル中心を通る位置・補充後の片付け） |
+| `python3 tools/build-bundle.py` | PASS（再現性・単一ファイル・外部参照0） |
+| `tools/release-gate.sh` | PASS（承認ハッシュ一致） |
+
+配布承認: 新SHA-256 `3c48975af2f784a881ffc3d8150aea49592b08cb3d4ec4ad1c36515521e198bc`。`CURRENT_PROJECT_VERSION = 6`。
+
+スクショ: `downloads/puzdebi-3d-preview-v3/`（normal-1-grow / normal-2-arrow / calm-1-line / diagonal / combo-2lines）。
+
+未確認: 実機iPhone/WKWebViewでの見え方（特に軽減モードでの静止ライン）、60fpsでのなめらかさ、GPU負荷。

@@ -83,6 +83,76 @@ body.pb3d-on #ball b,body.pb3d-on #ball small{color:transparent!important}
 }
 </style>"""
 
+# ------------------------------------------------------- No.014 clear-line stage
+CSS_CLEAR = """<style id="pb14-clear">
+/* No.014: the line that matched must be unmistakable. A thick glowing beam runs along
+   every cleared BINGO line and ends in an arrow head, so the player sees which line
+   (and in which direction) was cleared. Works for horizontal, vertical and diagonal
+   lines, several lines at once, chains and item rows/columns. In the reduced-motion
+   calm mode the beam and arrow are drawn still (no sweep, no sparks, no flashing),
+   so the information is never lost. */
+#lineLayer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:visible}
+.pb-line{position:absolute;height:0;transform-origin:0 50%;will-change:transform}
+.pb-rail{position:absolute;left:0;top:0;width:100%;height:var(--lw,14px);transform:translateY(-50%) scaleX(0);transform-origin:0 50%;border-radius:999px;background:linear-gradient(90deg,#fff3a0 0%,#ffe04d 30%,#fff 62%,#fff 100%);box-shadow:0 0 3px #fff,0 0 8px #ffd93d,0 0 15px #ff9f1a,0 2px 4px rgba(120,60,0,.28);animation:pb-grow .24s cubic-bezier(.2,.75,.25,1) var(--d,0ms) forwards}
+.pb-rail::after{content:'';position:absolute;left:0;right:0;top:50%;height:var(--lcore,5px);transform:translateY(-50%);border-radius:999px;background:linear-gradient(90deg,#fff,#fff 55%,#fffef2);box-shadow:0 0 8px #fff;opacity:.96}
+.pb-start{position:absolute;left:0;top:0;width:calc(var(--lw,14px) * 1.9);height:calc(var(--lw,14px) * 1.9);border-radius:50%;transform:translate(-50%,-50%) scale(0);background:radial-gradient(circle,#fff 0 28%,#ffe46b 46%,rgba(255,190,40,0) 72%);animation:pb-pop .32s ease-out var(--d,0ms) forwards}
+.pb-arrow{position:absolute;left:100%;top:0;width:var(--arw,26px);height:var(--arw,26px);transform:translate(-42%,-50%) scale(0);filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 11px #ffcf3a);animation:pb-arrow .22s cubic-bezier(.2,.8,.3,1.25) calc(var(--d,0ms) + .18s) forwards}
+.pb-arrow svg{display:block;width:100%;height:100%}
+.pb-spark{position:absolute;top:0;width:var(--sp,10px);height:var(--sp,10px);margin:calc(var(--sp,10px) / -2) 0 0 calc(var(--sp,10px) / -2);border-radius:50%;background:radial-gradient(circle,#fff 0 34%,#ffe680 56%,rgba(255,200,60,0) 76%);transform:scale(.4);opacity:0;animation:pb-spark .5s ease-out calc(var(--d,0ms) + .14s) forwards}
+@keyframes pb-grow{from{transform:translateY(-50%) scaleX(0)}to{transform:translateY(-50%) scaleX(1)}}
+@keyframes pb-pop{0%{transform:translate(-50%,-50%) scale(0);opacity:1}100%{transform:translate(-50%,-50%) scale(1.6);opacity:.5}}
+@keyframes pb-arrow{0%{transform:translate(-42%,-50%) scale(0) rotate(-16deg);opacity:0}62%{transform:translate(-42%,-50%) scale(1.16) rotate(3deg);opacity:1}100%{transform:translate(-42%,-50%) scale(1) rotate(0);opacity:1}}
+@keyframes pb-spark{0%{transform:scale(.4);opacity:0}28%{opacity:1}100%{transform:scale(1.7);opacity:0}}
+/* calm mode (settings「演出を減らす」 or iOS Reduce Motion): still, readable, no flashing */
+.pb-line.calm .pb-rail{animation:none;transform:translateY(-50%) scaleX(1);box-shadow:0 0 4px #fff,0 0 12px #ffd93d,0 0 20px #ffb020}
+.pb-line.calm .pb-arrow{animation:none;transform:translate(-42%,-50%) scale(1);opacity:1}
+.pb-line.calm .pb-start{animation:none;transform:translate(-50%,-50%) scale(1.15);opacity:.75}
+.pb-line.calm .pb-spark{display:none}
+/* the cleared tiles stay readable while the beam runs: the pop is stretched to the
+   beam's length instead of shrinking away in a quarter of a second */
+.tile.fx{animation:pb-burst .52s cubic-bezier(.2,.7,.3,1) both}
+@keyframes pb-burst{0%{opacity:1;filter:brightness(1)}28%{opacity:1;filter:brightness(1.75);transform:scale(1.05)}60%{opacity:.95;filter:brightness(1.08);transform:scale(.94)}100%{opacity:0;transform:scale(.45)}}
+.tile.pb-clear{outline:3px solid #fff;outline-offset:-3px;box-shadow:0 0 16px 6px #ffe066,0 0 30px 10px rgba(255,190,60,.35);filter:brightness(1.22);z-index:2}
+@media (prefers-reduced-motion: reduce){.pb-line .pb-spark{display:none}}
+</style>"""
+
+# ----------------------------------------------------------- No.014 clear-line JS
+# Inserted inside the game closure, just before effect(). Draws one beam per cleared
+# line (horizontal / vertical / diagonal), several at once for combos, plus the line
+# of a rocket / cross item. The beam grows from the first cell and ends in an arrow
+# head pointing the way the line was read. In calm mode the beam is drawn still.
+CLEAR_FX_JS = r"""let lineTimer=null;
+function clearLineFX(frame){
+ const layer=$('lineLayer');if(!layer)return;
+ clearTimeout(lineTimer);layer.replaceChildren();cells.forEach(e=>e.classList.remove('pb-clear'));
+ if(!frame)return;
+ const calm=!motion(),n=s.size,cs=(frame.clear||[]).slice(),paths=[];
+ if(frame.kind==='match'&&Array.isArray(frame.paths))paths.push(...frame.paths.slice(0,6));
+ else if(frame.kind==='rocket'){const r=Math.floor(frame.i/n),c=frame.i%n;
+  if(frame.vertical){paths.push(Array.from({length:n},(_,k)=>k*n+c),Array.from({length:n},(_,k)=>(n-1-k)*n+c))}
+  else{paths.push(Array.from({length:n},(_,k)=>r*n+k),Array.from({length:n},(_,k)=>r*n+(n-1-k)))}}
+ else if(frame.kind==='cross'){const r=Math.floor(frame.i/n),c=frame.i%n;
+  paths.push(Array.from({length:n},(_,k)=>r*n+k),Array.from({length:n},(_,k)=>r*n+(n-1-k)),Array.from({length:n},(_,k)=>k*n+c),Array.from({length:n},(_,k)=>(n-1-k)*n+c))}
+ paths.forEach((p,idx)=>{
+  const a=cells[p[0]],b=cells[p[p.length-1]];if(!a||!b)return;
+  const ax=a.offsetLeft+a.offsetWidth/2,ay=a.offsetTop+a.offsetHeight/2,bx=b.offsetLeft+b.offsetWidth/2,by=b.offsetTop+b.offsetHeight/2;
+  const dx=bx-ax,dy=by-ay,d0=Math.hypot(dx,dy);if(d0<2)return;
+  const ux=dx/d0,uy=dy/d0,pad=a.offsetWidth*.14,tip=Math.max(9,a.offsetWidth*.34);
+  const x1=ax-ux*pad,y1=ay-uy*pad,x2=bx+ux*(pad+tip),y2=by+uy*(pad+tip);
+  const len=Math.hypot(x2-x1,y2-y1),ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+  const lw=Math.max(9,Math.min(18,a.offsetHeight*.19)),delay=idx*30;
+  const line=document.createElement('div');line.className='pb-line'+(calm?' calm':'');
+  line.style.cssText='left:'+x1.toFixed(1)+'px;top:'+y1.toFixed(1)+'px;width:'+len.toFixed(1)+'px;transform:rotate('+ang.toFixed(2)+'deg);--lw:'+lw.toFixed(1)+'px;--lcore:'+(lw*.36).toFixed(1)+'px;--arw:'+(lw*1.9).toFixed(1)+'px;--d:'+delay+'ms';
+  line.innerHTML='<i class="pb-start"></i><i class="pb-rail"></i><b class="pb-arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h16M12 4.6l7.4 7.4-7.4 7.4" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/></svg></b>';
+  p.forEach((ci,k)=>{const c=cells[ci];if(!c)return;const cx=c.offsetLeft+c.offsetWidth/2,cy=c.offsetTop+c.offsetHeight/2,d=(cx-x1)*ux+(cy-y1)*uy;
+   const sp=document.createElement('i');sp.className='pb-spark';sp.style.cssText='left:'+d.toFixed(1)+'px;--sp:'+(a.offsetWidth*.27).toFixed(1)+'px;--d:'+(delay+k*18)+'ms';line.append(sp)});
+  layer.append(line);
+ });
+ if(calm)cs.forEach(i=>{if(cells[i])cells[i].classList.add('pb-clear')});
+ lineTimer=setTimeout(()=>{layer.replaceChildren();cells.forEach(e=>e.classList.remove('pb-clear'))},1500);
+}
+"""
+
 # --------------------------------------------------------------- renderSide hook
 HOOK_OLD = "if(s.stage!=='active')$('drawstatus').textContent=T(s.stage==='over'?'GAME OVER':'スタート待ち')}"
 HOOK_NEW = ("if(s.stage!=='active')$('drawstatus').textContent=T(s.stage==='over'?'GAME OVER':'スタート待ち');"
@@ -137,9 +207,31 @@ PATCHES = [
     # --- No.013: the FREE cell of the celebration card keeps its own smaller type ---
     ("let e=document.createElement('span');e.textContent=n===0?'FREE':String(n);",
      "let e=document.createElement('span');e.textContent=n===0?'FREE':String(n);if(n===0)e.classList.add('free');"),
+    # --- No.014: an own layer above the puzzle for the clear-line beam and its arrow ---
+    ("let layer=document.createElement('div');layer.className='fxlayer';layer.id='fxlayer';el.append(layer)",
+     "let layer=document.createElement('div');layer.className='fxlayer';layer.id='fxlayer';el.append(layer);"
+     "let ll=document.createElement('div');ll.id='lineLayer';el.append(ll)"),
+    ("function effect(frame){const el=$('fxlayer');",
+     CLEAR_FX_JS + "function effect(frame){const el=$('fxlayer');"),
+    ("renderBoard();effect(frame);soundFrame(frame);",
+     "renderBoard();clearLineFX(frame);effect(frame);soundFrame(frame);"),
+    # --- No.014: give the beam time to be seen before the refill covers the line ---
+    ("Math.min(460,285+Math.max(0,f.depth-1)*28)+(f.depth>=5?220:175)",
+     "Math.min(640,445+Math.max(0,f.depth-1)*30)+(f.depth>=5?235:190)"),
+    ("await sleep(frame.kind==='match'?Math.min(460,285+Math.max(0,frame.depth-1)*28):",
+     "await sleep(frame.kind==='match'?Math.min(640,445+Math.max(0,frame.depth-1)*30):"),
+    ("await sleep(frame.kind==='match'?(frame.depth>=5?220:175):",
+     "await sleep(frame.kind==='match'?(frame.depth>=5?235:190):"),
+    ("$('fxlayer').replaceChildren();shown=frame.after;renderBoard();",
+     "$('fxlayer').replaceChildren();$('lineLayer')&&$('lineLayer').replaceChildren();cells.forEach(e=>e.classList.remove('pb-clear'));shown=frame.after;renderBoard();"),
+    ("$('fxlayer').replaceChildren();shown=s.board.slice();",
+     "$('fxlayer').replaceChildren();$('lineLayer')&&$('lineLayer').replaceChildren();cells.forEach(e=>e.classList.remove('pb-clear'));shown=s.board.slice();"),
+    ("$('fxlayer').replaceChildren();cells.forEach(e=>e.classList.remove('land','bursting'));",
+     "$('fxlayer').replaceChildren();$('lineLayer')&&$('lineLayer').replaceChildren();cells.forEach(e=>e.classList.remove('land','bursting','pb-clear'));"),
 ]
 
 BLOCK_PATTERNS = [
+    r'<style id="pb14-clear">.*?</style>',
     r'<style id="pb13-pop">.*?</style>',
     r'<style id="pb3d-stage">.*?</style>',
     r'<script id="three-r147">\n?.*?\n?</script>\n?',
@@ -166,6 +258,7 @@ def build(core: str) -> str:
             sys.exit(f'HOLD: patch anchor missing or ambiguous ({html.count(old)}): {old[:70]}')
         html = html.replace(old, new, 1)
     assert html.count('</head>') == 1, 'no </head>'
+    html = html.replace('</head>', CSS_CLEAR + '</head>', 1)
     html = html.replace('</head>', CSS_POP + '</head>', 1)
     html = html.replace('</head>', CSS_3D + '</head>', 1)
     assert html.count(HOOK_OLD) == 1, 'renderSide hook anchor missing'

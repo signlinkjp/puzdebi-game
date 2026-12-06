@@ -87,3 +87,11 @@ Apple公式: https://developer.apple.com/jp/support/upcoming-requirements/requir
 - 新SHA-256 `2f7caecf65285cba144700183570d726d8380c94c6a3f3229bdb1bb1749488e2` で `release-approved.sha256` を更新（配布ゲートPASS）。`CURRENT_PROJECT_VERSION = 4`。
 - 試験: Node 4本PASS、`tests/browser-3d.py` **355 checks PASS**（HTTP/file://×5サイズ＋デモ＋バイブ＋Swift/Web整合）、`tools/build-bundle.py` PASS、`swiftc -parse` エラー0。
 - 詳細: `docs/NO013-ui-haptics-report.md`。スクショ: `downloads/puzdebi-3d-preview-v2/`。実機iPhone/WKWebViewのバイブ・3D表示・GPU負荷は未確認。
+
+## No.014 進捗（2026-12-07・消去ラインの光＋終端矢印 / TestFlight Build 6）
+- Build 5 の実機画面収録で「消した時のアクションが無い」との指摘。原因は、消去演出が **「演出を減らす」またはiOSの「視差効果を減らす」で丸ごと無効化**されていたこと（Chromiumの `prefers-reduced-motion: reduce` で同一挙動を再現）。通常時も旧ラインは細いSVGポリラインで見落としやすかった。
+- `tools/build-3d.py` の `pb14-clear` / `clearLineFX()` で、**横・縦・斜め・同時複数・連鎖・ロケット/クロス**の消去ラインに太い光の帯を走らせ、**終端を矢印（→）**に。軽減設定でも静止した帯＋矢印を必ず表示する。
+- 消去フレームを285→445ms（連鎖は最大640ms）、タイルのバーストを0.24→0.52sへ延長。
+- 新SHA-256 `3c48975af2f784a881ffc3d8150aea49592b08cb3d4ec4ad1c36515521e198bc`、`CURRENT_PROJECT_VERSION = 6`。
+- 試験: Node 4本 PASS、`tests/browser-3d.py` **378 checks PASS**、`tools/build-bundle.py` PASS、リリースゲート PASS。
+- スクショ: `downloads/puzdebi-3d-preview-v3/`。TestFlight は `signing=manual` / `upload=yes` / `build_number=6`。

@@ -27,7 +27,7 @@ ALLOWED_URLS = {
     'http://www.w3.org/1999/xhtml',
     'https://github.com/mrdoob/three.js/pull/23228',
 }
-REQUIRED_MARKERS = ['id="pb3d-stage"', 'id="pb13-pop"', 'id="three-r147"', 'id="bingo3d"',
+REQUIRED_MARKERS = ['id="pb3d-stage"', 'id="pb14-clear"', 'id="pb13-pop"', 'id="three-r147"', 'id="bingo3d"',
                     'id="engine"', 'id="sound-assets"']
 
 
