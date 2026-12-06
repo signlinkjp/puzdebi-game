@@ -216,3 +216,24 @@ No.009 の点検で見つけた2点を修正（挙動・レイアウトの他要
 配布承認: 新しい SHA-256 `b9754d1942065102959e425344bbf4742682b336a25257680d0d9a3db92897bd` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 4`。
 
 未確認（実機で要確認）: iPhone/WKWebView でのボイス・BGM・効果音、セーフエリア、復帰、保存、オフライン起動、Xcode Archive/署名（Actions で確認）。ボイスはユーザー本人提供の録音という前提。
+
+## 追記: No.011（ビンゴカード＆抽選ボールの3D化）— 2026-12-06
+
+対象: `feat/puzdebi-bingo-3d`（基点 `main`／Build 4 `6dfd5ee`）。**TestFlightは発火していない**。
+パズル盤面・HUD・ボタン・設定・ホームは2Dのまま、上部のビンゴカードと抽選ボールのみ Three.js r147（同梱・インライン）で立体化。
+検証環境: Linux / Node.js 22.20.0 / Chromium（Playwright、ヘッドレス、SwiftShader）。Mac・Xcode・WebKit・iPhone実機は未使用。
+
+| 試験 | 結果 |
+|---|---|
+| `node tests/test-final.cjs` | PASS（5,126 assertions） |
+| `node tests/test-app-vm.cjs` | PASS（No.009/No.010の回帰を含む） |
+| `node tests/test-reload.cjs` | PASS |
+| `node tests/test-items.cjs` | `{"cases":1960,"scored":1114,"simultaneous":728,"chain":631,"result":"PASS"}` |
+| `python3 tests/browser-3d.py`（HTTP＋file://、320/375/390/430 縦・844×390 横） | 152 checks PASS / 0 FAIL |
+| `tools/release-gate.sh`（Release相当） | PASS（承認ハッシュ一致） |
+
+ブラウザ試験の要点: console error 0・pageerror 0・failed request 0（HTTP/file://）、3D canvas が `#card`／`#ball` と±4pxで一致しパズル盤面と重ならない、DOMの25マス＋FREEが残る、3Dと2Dで描画が異なる、デモコピー（`window.TEST`、製品外）でチップ9＋FREE・リーチ点滅・ライン金色化・ボール落下、GAME OVER後に描画ループが停止、WebGL無効時に2Dカードへ自動フォールバック（エラー0）。
+
+配布承認: 新しい SHA-256 `0ee8be825e9fafa98a15b426a16b4841248a7abe4a68befa88466e99b535f65f` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 4`（未発火）。
+
+未確認（実機で要確認）: iPhone/WKWebViewでの3D表示（WebGL・file://・リサイズ追従）、GPU負荷・発熱・バッテリー、傾けたボード上の数字の可読性。カード引き継ぎ・全12LINE時のカード再配布はデモ操作で確認済みだが、長時間プレイでの挙動は実機で要確認。

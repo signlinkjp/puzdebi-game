@@ -71,3 +71,11 @@ Apple公式: https://developer.apple.com/jp/support/upcoming-requirements/requir
 - 試験: Node 4本すべてPASS（`test-final` 5,093 assertions）、Chromium 4サイズでJSエラー0、練習モードの実抽選まで確認。詳細は `docs/NO010-implementation-report.md` と `acceptance-report.md` の No.010 追記。
 - TestFlight は `.github/workflows/ios-testflight.yml` を `signing=manual` / `upload=yes` / `build_number=4` で1回発火する。
 - 未対応: 実機でのボイス再生確認。公開用プライバシーポリシーURLとサポート窓口（`docs/NO009-privacy-policy-draft.html` はドラフト）は App Store 提出前に必要。
+
+## No.011 進捗（2026-12-06・3Dビンゴ演出 / TestFlightなし）
+- ブランチ `feat/puzdebi-bingo-3d`（`main` の Build 4・`6dfd5ee` から分岐）。**TestFlightは発火していない**（`CURRENT_PROJECT_VERSION = 4` のまま）。
+- パズル盤面・HUD・設定・ホームは2Dのまま。プレイ画面上部のビンゴカードと抽選ボールだけを Three.js（r147 UMD を `tools/three147.min.js` からHTMLへインライン埋め込み、CDNなし・外部通信ゼロ）で立体化した。立体的なボード／BINGO球／列色チップのポップ／リーチの点滅／ビンゴラインの発光／抽選ボールの落下・回転を実装。`file://` で動作。
+- ゲーム本体への変更は `renderSide()` 末尾の同期フック1行のみ。WebGLが使えない端末では何も初期化せず、従来の2Dカード・ボールをそのまま表示する。
+- 新SHA-256 `0ee8be825e9fafa98a15b426a16b4841248a7abe4a68befa88466e99b535f65f` で `release-approved.sha256` を更新（配布ゲートPASS）。
+- 試験: Node 4本すべてPASS（`test-final` 5,126 assertions）、`tests/browser-3d.py` が HTTP と `file://` × 5サイズで **152チェックPASS**（console error 0、パズルと非重複、WebGLなしフォールバック、GAME OVER後の描画停止を含む）。
+- 詳細: `docs/NO011-3d-bingo-report.md`。スクショ: `downloads/puzdebi-3d-preview/`。実機iPhone/WKWebViewでの見え方・GPU負荷は未確認。
