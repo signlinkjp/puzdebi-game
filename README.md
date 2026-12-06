@@ -79,3 +79,11 @@ Apple公式: https://developer.apple.com/jp/support/upcoming-requirements/requir
 - 新SHA-256 `0ee8be825e9fafa98a15b426a16b4841248a7abe4a68befa88466e99b535f65f` で `release-approved.sha256` を更新（配布ゲートPASS）。
 - 試験: Node 4本すべてPASS（`test-final` 5,126 assertions）、`tests/browser-3d.py` が HTTP と `file://` × 5サイズで **152チェックPASS**（console error 0、パズルと非重複、WebGLなしフォールバック、GAME OVER後の描画停止を含む）。
 - 詳細: `docs/NO011-3d-bingo-report.md`。スクショ: `downloads/puzdebi-3d-preview/`。実機iPhone/WKWebViewでの見え方・GPU負荷は未確認。
+
+## No.013 進捗（2026-12-07・3D拡大・ポップ字体・バイブ / TestFlightなし）
+- ブランチ `feat/puzdebi-bingo-3d` に、リモートの2ブランチを実マージ済み（`4d13c94` No.011 パーフェクト祝福→追加200,000点・当たりカード演出・演出5700/4300ms / `e92f00f` No.012 ライフ10・1LINE=10,000点固定＋全12LINEで30,000点）。`main`（Build 4）は未変更、**TestFlightは発火していない**。
+- 7点の改修: ① B/I/N/G/O球の文字を球半径0.16・白印刷面・170px文字（実寸2.15倍） ② 3DカードをAUTO BINGOと同じ行から開始し216×210へ拡大（390幅・+27%面積） ③ 左下メモを濃色バッジ化（コントラスト1.19:1→7.7:1） ④ オフラインのまま丸ゴシックのポップ書体へ統一 ⑤ パズル文字を23.4→28.9pxへ拡大＋白フチ ⑥ `WKScriptMessageHandler(haptic)`＋`UIImpactFeedbackGenerator` と `navigator.vibrate` フォールバック、設定にバイブON/OFF（保存対象） ⑦ No.012仕様のテスト取り込み。
+- `tools/build-3d.py` は冪等化（何度実行しても同一SHA）。`tools/build-bundle.py` を新設し、再現性・単一ファイル・外部参照0を監査。
+- 新SHA-256 `2f7caecf65285cba144700183570d726d8380c94c6a3f3229bdb1bb1749488e2` で `release-approved.sha256` を更新（配布ゲートPASS）。`CURRENT_PROJECT_VERSION = 4`。
+- 試験: Node 4本PASS、`tests/browser-3d.py` **355 checks PASS**（HTTP/file://×5サイズ＋デモ＋バイブ＋Swift/Web整合）、`tools/build-bundle.py` PASS、`swiftc -parse` エラー0。
+- 詳細: `docs/NO013-ui-haptics-report.md`。スクショ: `downloads/puzdebi-3d-preview-v2/`。実機iPhone/WKWebViewのバイブ・3D表示・GPU負荷は未確認。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""No.011 3D BINGO stage — browser acceptance test (Chromium, HTTP and file://).
+"""No.011/No.013 3D BINGO stage — browser acceptance test (Chromium, HTTP and file://).
 
 What it checks
   1. Loads the built single-file game with zero console errors, page errors and
@@ -11,11 +11,18 @@ What it checks
   3. The original 2D card markup stays in the DOM for screen readers, but paints
      nothing (transparent text/background) once the 3D stage takes over.
   4. The 3D canvases really draw (pixel comparison against the 2D card).
-  5. A demo copy (window.TEST exposed, never shipped) forces a draw, chips and a
+  5. (No.013) the card starts on the AUTO BINGO row and is bigger than the No.011
+     board, the B/I/N/G/O header letters are large enough to read (measured ink),
+     the carry note is a high-contrast badge, the puzzle letters are bigger, and the
+     pop rounded font stack is in use — all offline.
+  6. (No.013) vibration: tap / bingo / game over reach the native `haptic` handler
+     when it exists, fall back to navigator.vibrate otherwise, stay silent when the
+     settings toggle is off, and the toggle persists across a reload.
+  7. A demo copy (window.TEST exposed, never shipped) forces a draw, chips and a
      completed line: chips pop, the line turns gold, the drawn ball shows G-xx.
-  6. WebGL unavailable -> the stage stays off and the original 2D card/ball stay
+  8. WebGL unavailable -> the stage stays off and the original 2D card/ball stay
      visible and playable.
-  7. After GAME OVER the render loop stops on its own.
+  9. After GAME OVER the render loop stops on its own.
 
 Run (Playwright + Chromium required):
     python3 tests/browser-3d.py
@@ -131,6 +138,77 @@ def check_layout(page, label):
     return s
 
 
+def luminance(rgb_css):
+    """Relative luminance of an 'rgb(r, g, b)' string, 0..1."""
+    nums = [int(float(x)) for x in rgb_css[rgb_css.find('(') + 1:rgb_css.find(')')].replace('%', '').split(',')[:3]]
+    def ch(v):
+        v = v / 255.0
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (ch(v) for v in nums)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def check_no013(page, label, w, h):
+    """No.013 UI checks: bigger card, readable header letters and carry note, pop fonts."""
+    d = page.evaluate("""() => {
+        const r = e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; };
+        const q = s => document.querySelector(s);
+        const tile = getComputedStyle(q('.tile'));
+        const carry = getComputedStyle(q('#carryInfo'));
+        return {
+            card: r(q('#card')), sidehead: r(q('.sidehead')), puzzle: r(q('.puzzle')), side: r(q('.side')),
+            ball: r(q('#ball')), drawbox: r(q('.drawbox')),
+            tileFont: parseFloat(tile.fontSize), tileStroke: parseFloat(tile.webkitTextStrokeWidth||'0'),
+            tileShadow: tile.textShadow, bodyFont: getComputedStyle(document.body).fontFamily,
+            carryColor: carry.color, carryBg: carry.backgroundImage, carryRadius: carry.borderRadius,
+            carryFont: parseFloat(carry.fontSize), carryText: q('#carryInfo').textContent,
+            head: window.PB3D ? PB3D.headMetrics() : null
+        };
+    }""")
+    head = d['head'] or {}
+    ok(head.get('worldInk', 0) >= 0.15, f'{label}: header letter ink {head.get("worldInk")} board units (No.011 was 0.078)')
+    ok(head.get('fontPx', 0) >= 160, f'{label}: header letter drawn at {head.get("fontPx")}px on the face texture')
+    ok(head.get('radius', 0) >= 0.15, f'{label}: header ball radius {head.get("radius")} (was 0.122)')
+    ok(head.get('worldFace', 0) >= 0.24, f'{label}: white ball face {head.get("worldFace")} wide for contrast')
+
+    portrait = h > w
+    card, sidehead, puzzle = d['card'], d['sidehead'], d['puzzle']
+    min_w, min_h = (200, 190) if w >= 375 else (168, 165)
+    if not portrait:
+        min_w, min_h = 205, 170
+    ok(card[2] >= min_w and card[3] >= min_h, f'{label}: 3D card enlarged {[round(card[2]), round(card[3])]} >= {min_w}x{min_h}')
+    if portrait:
+        ok(abs(card[1] - sidehead[1]) <= 10, f'{label}: card starts on the AUTO BINGO row (top gap used) y={round(card[1])} vs {round(sidehead[1])}')
+    ok(not intersect(card, puzzle), f'{label}: enlarged card still never overlaps the puzzle')
+    ok(d['ball'][2] >= 40, f'{label}: draw ball area {round(d["ball"][2])}px')
+
+    ok(d['tileFont'] >= (26 if w >= 375 else 21) if portrait else 22, f'{label}: puzzle letter size {d["tileFont"]}px')
+    ok(d['tileStroke'] >= 0.9 and 'rgba' in d['tileShadow'], f'{label}: puzzle letters keep the pop outline ({d["tileStroke"]}px stroke)')
+
+    ok('Hiragino Maru Gothic ProN' in d['bodyFont'] and 'YuGothic' in d['bodyFont'], f'{label}: rounded pop font stack in use')
+
+    lum = luminance(d['carryColor'])
+    ok(lum <= 0.12, f'{label}: carry note text is dark (luminance {lum:.3f}) instead of pale yellow')
+    ok('gradient' in d['carryBg'], f'{label}: carry note sits on a light badge background')
+    ok(float(d['carryRadius'].split()[0].replace('px', '')) >= 10, f'{label}: carry note badge is rounded ({d["carryRadius"]})')
+    ok(d['carryFont'] >= 11, f'{label}: carry note font {d["carryFont"]}px readable')
+    ok(d['carryText'].strip() != '', f'{label}: carry note still reports progress ("{d["carryText"][:34]}")')
+
+    # settings: vibration toggle exists, is on by default, and is translated
+    page.evaluate("document.getElementById('readySettings').click()")
+    page.wait_for_timeout(250)
+    s = page.evaluate("""() => {
+        const v = document.getElementById('vibrate');
+        if (!v) return {missing: true};
+        return {checked: v.checked, label: v.closest('label').innerText.replace(/\\s+/g, ' ').trim()};
+    }""")
+    ok(not s.get('missing') and s.get('checked') is True, f'{label}: settings has a Vibration toggle, on by default')
+    ok('バイブ' in s.get('label', '') and '振動' in s.get('label', ''), f'{label}: vibration setting explains itself')
+    page.evaluate("document.getElementById('closeSettings').click()")
+    page.wait_for_timeout(250)
+    return d
+
+
 def run_url(browser, url, tag):
     print(f'[{tag}] {url}')
     for w, h, name in VIEWPORTS:
@@ -141,6 +219,7 @@ def run_url(browser, url, tag):
         page.wait_for_timeout(900)
         label = f'{tag} {name}'
         s = check_layout(page, label)
+        check_no013(page, label, w, h)
         page.evaluate("document.getElementById('startRun').click()")
         page.wait_for_timeout(1100)
         shot_3d = page.locator('#card').screenshot()
@@ -240,6 +319,145 @@ def run_states(browser):
     srv.shutdown()
 
 
+def run_haptics(browser):
+    """No.013: the vibration setting, the native haptic bridge and the vibrate fallback."""
+    print('[No.013 vibration checks]')
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='puzdebi-hap-'))
+    (tmp / 'index.html').write_text(demo_html(), encoding='utf-8')
+    srv, url = serve(tmp)
+
+    wk_stub = """
+    window.__vk = []; window.__vib = [];
+    Object.defineProperty(window, 'webkit', { configurable: true, value: {
+        messageHandlers: { haptic: { postMessage: function (m) { window.__vk.push(m); } } } } });
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: function (p) {
+        window.__vib.push(p); return true; } });
+    """
+    vib_only = """
+    window.__vk = []; window.__vib = [];
+    Object.defineProperty(window, 'webkit', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: function (p) {
+        window.__vib.push(p); return true; } });
+    """
+
+    def tap_tile(pg):
+        pg.locator('#board .tile').nth(0).tap()
+        pg.wait_for_timeout(220)
+
+    def force_bingo(pg):
+        """Complete the first card row and draw its last number through the real draw path."""
+        pg.evaluate("""() => {
+            const t = TEST, row = t.s.card.slice(0, 5);
+            const need = row.filter(n => n !== 0 && !t.s.drawn.includes(n)).slice(0, 4);
+            for (const n of need) if (!t.s.drawn.includes(n)) t.s.drawn.push(n);
+            t.renderSide();
+            const last = row.find(n => n !== 0 && !t.s.drawn.includes(n));
+            window.__need = last;
+        }""")
+        need = pg.evaluate('window.__need')
+        if need:
+            pg.evaluate('(n) => DEMO.draw(n)', need)
+        pg.wait_for_timeout(700)
+
+    # --- page 1: native handler present ---
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2,
+                            is_mobile=True, has_touch=True)
+    page.add_init_script(wk_stub)
+    errs = watch(page)
+    page.goto(url)
+    page.wait_for_timeout(700)
+
+    page.evaluate("document.getElementById('readySettings').click()")
+    page.wait_for_timeout(250)
+    page.evaluate("document.getElementById('vibrate').checked = false; document.getElementById('closeSettings').click()")
+    page.wait_for_timeout(300)
+    ok(page.evaluate('TEST.s.vibrate') is False, 'settings: turning Vibration off changes the game state')
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('puzdebi-ui-preferences-v1'))")
+    ok(prefs and prefs.get('vibrate') is False, f'settings: vibration saved to preferences ({prefs})')
+
+    page.evaluate('DEMO.start()')
+    page.wait_for_timeout(800)
+    page.evaluate('window.__vk.length = 0; window.__vib.length = 0')
+    tap_tile(page)
+    ok(page.evaluate('window.__vk.length') == 0 and page.evaluate('window.__vib.length') == 0,
+       'vibration OFF: tapping a tile stays silent')
+
+    page.evaluate("document.getElementById('settings').click()")
+    page.wait_for_timeout(250)
+    page.evaluate("document.getElementById('vibrate').checked = true; document.getElementById('closeSettings').click()")
+    page.wait_for_timeout(300)
+    ok(page.evaluate('TEST.s.vibrate') is True, 'settings: turning Vibration back on changes the game state')
+    page.evaluate('window.__vk.length = 0; window.__vib.length = 0')
+    tap_tile(page)
+    kinds = page.evaluate('window.__vk')
+    ok('light' in kinds, f'tap reaches the native haptic handler ({kinds})')
+    ok(page.evaluate('window.__vib.length') == 0, 'native handler wins: navigator.vibrate is not called too')
+
+    page.evaluate('window.__vk.length = 0')
+    force_bingo(page)
+    kinds = page.evaluate('window.__vk')
+    ok('success' in kinds, f'bingo line sends a success haptic ({kinds})')
+    page.evaluate('window.__vk.length = 0')
+    page.evaluate("TEST.endRun('quit')")
+    page.wait_for_timeout(400)
+    kinds = page.evaluate('window.__vk')
+    ok('error' in kinds, f'game over sends an error haptic ({kinds})')
+
+    page.reload()
+    page.wait_for_timeout(700)
+    prefs = page.evaluate("JSON.parse(localStorage.getItem('puzdebi-ui-preferences-v1'))")
+    ok(prefs and prefs.get('vibrate') is True, 'vibration setting survives a reload')
+    page.evaluate("document.getElementById('readySettings').click()")
+    page.wait_for_timeout(250)
+    ok(page.evaluate("document.getElementById('vibrate').checked") is True, 'reloaded settings show Vibration on')
+    ok(len(errs) == 0, 'vibration page: console/page errors 0' + ('' if not errs else ' -> ' + str(errs[:3])))
+    page.close()
+
+    # --- page 2: no native handler -> navigator.vibrate fallback ---
+    page2 = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2,
+                             is_mobile=True, has_touch=True)
+    page2.add_init_script(vib_only)
+    errs2 = watch(page2)
+    page2.goto(url)
+    page2.wait_for_timeout(700)
+    page2.evaluate('DEMO.start()')
+    page2.wait_for_timeout(800)
+    page2.evaluate('window.__vib.length = 0')
+    tap_tile(page2)
+    patterns = page2.evaluate('window.__vib')
+    ok(any(p == [10] for p in patterns), f'no native handler: tap falls back to navigator.vibrate ({patterns})')
+    page2.evaluate('window.__vib.length = 0')
+    force_bingo(page2)
+    patterns = page2.evaluate('window.__vib')
+    ok(any(p == [14, 45, 26] for p in patterns), f'no native handler: bingo uses the success pattern ({patterns})')
+    ok(len(errs2) == 0, 'fallback page: console/page errors 0' + ('' if not errs2 else ' -> ' + str(errs2[:3])))
+    page2.close()
+    srv.shutdown()
+
+
+def check_sources():
+    """Static wiring checks that a browser cannot prove (Swift bridge, marker ids, offline)."""
+    print('[source checks]')
+    swift = (ROOT / 'Puzdebi/PuzdebiApp.swift').read_text(encoding='utf-8')
+    html = (WWW / 'index.html').read_text(encoding='utf-8')
+    ok('WKScriptMessageHandler' in swift, 'Swift: the bridge implements WKScriptMessageHandler')
+    ok('static let handlerName = "haptic"' in swift, 'Swift: handler name is "haptic"')
+    ok('add(context.coordinator.haptics, name: HapticBridge.handlerName)' in swift,
+       'Swift: the handler is registered on the web view configuration (no missing hook)')
+    ok('UIImpactFeedbackGenerator' in swift and 'UINotificationFeedbackGenerator' in swift,
+       'Swift: impact and notification feedback generators are used')
+    ok('func userContentController(_ userContentController: WKUserContentController' in swift,
+       'Swift: userContentController(_:didReceive:) is implemented')
+    ok('messageHandlers.haptic' in html, 'Web: the page posts to window.webkit.messageHandlers.haptic')
+    ok('navigator.vibrate' in html, 'Web: navigator.vibrate fallback present in the page')
+    ok('id="vibrate"' in html, 'Web: the settings dialog has the vibration toggle')
+    ok('vibrate:s.vibrate' in html and 'vibrate:true' in html, 'Web: vibration is a saved preference with an on default')
+    ok('id="pb3d-stage"' in html and 'id="bingo3d"' in html and 'id="three-r147"' in html,
+       'Bundle: 3D stage, module and three.js are inlined')
+    remote = [u for u in ('src="http', 'href="http', 'url(http', '@import') if u in html]
+    ok(not remote, f'Bundle: no remote resource reference ({remote})')
+
+
 def main():
     srv, http_url = serve(WWW)
     with sync_playwright() as p:
@@ -248,6 +466,8 @@ def main():
         srv.shutdown()
         run_url(browser, 'file://' + str(WWW / 'index.html'), 'file')
         run_states(browser)
+        run_haptics(browser)
+        check_sources()
         browser.close()
     print(f'\n{len(passes)} passed, {len(fails)} failed')
     if fails:

@@ -4,3 +4,5 @@ DerivedData/
 build/
 *.ipa
 .work/
+__pycache__/
+*.pyc

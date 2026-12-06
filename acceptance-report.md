@@ -237,3 +237,26 @@ No.009 の点検で見つけた2点を修正（挙動・レイアウトの他要
 配布承認: 新しい SHA-256 `0ee8be825e9fafa98a15b426a16b4841248a7abe4a68befa88466e99b535f65f` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 4`（未発火）。
 
 未確認（実機で要確認）: iPhone/WKWebViewでの3D表示（WebGL・file://・リサイズ追従）、GPU負荷・発熱・バッテリー、傾けたボード上の数字の可読性。カード引き継ぎ・全12LINE時のカード再配布はデモ操作で確認済みだが、長時間プレイでの挙動は実機で要確認。
+
+## 追記: No.013（7点一括改修・3D拡大・ポップ字体・バイブ）— 2026-12-07
+
+対象: `feat/puzdebi-bingo-3d`（基点 `main`／Build 4 `6dfd5ee`）。**TestFlightは発火していない**。
+リモート2ブランチをマージ済み: `4d13c94`（No.011 パーフェクト祝福・200,000点・当たりカード演出）/ `e92f00f`（No.012 ライフ10・フラット得点）。
+検証環境: Linux / Node.js 22.14.0 / Chromium（Playwright、ヘッドレス、SwiftShader）/ Swift 6.0.3（構文解析のみ）。Mac・Xcode・WebKit・iPhone実機は未使用。
+
+| 試験 | 結果 |
+|---|---|
+| `node tests/test-final.cjs` | PASS（9,468 assertions） |
+| `node tests/test-app-vm.cjs` | PASS（No.009/No.010/No.012の回帰を含む） |
+| `node tests/test-reload.cjs` | PASS（No.012ライフ10クランプ） |
+| `node tests/test-items.cjs` | `{"cases":1960,"scored":1114,"simultaneous":728,"chain":631,"result":"PASS"}` |
+| `python3 tests/browser-3d.py`（HTTP＋file://、320/375/390/430 縦・844×390 横、デモ、バイブ、ソース整合） | 355 checks PASS / 0 FAIL |
+| `python3 tools/build-bundle.py` | PASS（build-3d.pyの出力と一致・単一ファイル・外部参照0） |
+| `swiftc -parse Puzdebi/PuzdebiApp.swift` | エラー0（構文のみ） |
+| `tools/release-gate.sh`（Release相当） | PASS（承認ハッシュ一致） |
+
+確認した内容: カードがAUTO BINGO行から始まり全サイズで拡大（390幅 191×187→216×210）しパズル盤面と重ならない、B/I/N/G/O球の文字インク0.168単位（従来0.078）・170px・白印刷面、パズル文字28.9px＋白フチ、左下メモが濃色バッジ（コントラスト7.7:1）、丸ゴシックのポップ書体、設定のバイブON/OFF（既定ON・保存・リロード保持）、タップ→`haptic` に `light`／ビンゴ→`success`／終了→`error`、ネイティブ無し時は `navigator.vibrate` に `[10]`・`[14,45,26]`、MANUAL時のSTARTボタンと非重複、WebGL無効時の2Dフォールバック、GAME OVER後の描画停止、console error 0・failed request 0。
+
+配布承認: 新しい SHA-256 `2f7caecf65285cba144700183570d726d8380c94c6a3f3229bdb1bb1749488e2` で `release-approved.sha256` を更新。`CURRENT_PROJECT_VERSION = 4`（未発火）。
+
+未確認（実機で要確認）: iPhone/WKWebViewでの3D表示、バイブの体感（Simulator不可）、GPU負荷・発熱、狭い左列（138px@390）の見え方、WebKitとChromiumの描画差。SwiftはiOS SDKでの型チェック・Archiveが未実施。

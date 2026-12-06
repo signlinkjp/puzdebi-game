@@ -11,6 +11,12 @@
   var COLS = ['B', 'I', 'N', 'G', 'O'];
   var CHIP = [0xe8497b, 0x3d8de6, 0x1fa47c, 0xd9862a, 0x8b4bc9];
   var CSS = ['#d83a68', '#246bb9', '#168257', '#a9620e', '#8347ba'];
+  /* No.013: a big white printed face with a bold dark letter, so B/I/N/G/O read at a glance */
+  var HEADDARK = ['#7d0f33', '#0f3873', '#07523a', '#6b3a04', '#451a70'];
+  var HEAD_R = 0.16;         /* header ball radius (was 0.122) */
+  var HEAD_FACE = 0.134;     /* white printed face radius in world units (was 0.072) */
+  var HEAD_LABEL = 0.28;     /* face texture plane size (was a 0.144 disc) */
+  var HEAD_FONT = 170;       /* letter pixels on the 192px texture (was 86) */
 
   /* ---------- layout constants (board local units) ---------- */
   var PX = 0.465, PY = 0.395;         /* cell pitch */
@@ -106,6 +112,40 @@
     g.closePath(); g.fill();
     return tx(c);
   }
+  var HEAD_FONT_CSS = '900 ' + HEAD_FONT + 'px ui-rounded, "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", "Yu Gothic", Arial, sans-serif';
+  /* White printed face + legible bold letter in the column colour (No.013). */
+  function headTex(txt, fill, dark) {
+    var w = 192, c = cv(w, w), g = c.getContext('2d');
+    g.clearRect(0, 0, w, w);
+    g.beginPath(); g.arc(w / 2, w / 2, 92, 0, 7);
+    g.fillStyle = '#fffdf7'; g.fill();
+    g.lineWidth = 5; g.strokeStyle = fill; g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = HEAD_FONT_CSS;
+    g.lineJoin = 'round'; g.miterLimit = 2;
+    g.lineWidth = 12; g.strokeStyle = fill; g.strokeText(txt, w / 2, w / 2 + 6);
+    g.fillStyle = dark; g.fillText(txt, w / 2, w / 2 + 6);
+    return tx(c);
+  }
+  /* Letter-only ink box, used by the acceptance test to prove the glyph size. */
+  function letterInk(txt) {
+    var w = 192, c = cv(w, w), g = c.getContext('2d');
+    g.clearRect(0, 0, w, w);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = HEAD_FONT_CSS;
+    g.fillStyle = '#000'; g.fillText(txt, w / 2, w / 2 + 6);
+    var d = g.getImageData(0, 0, w, w).data;
+    var minX = w, maxX = -1, minY = w, maxY = -1;
+    for (var y = 0; y < w; y++) {
+      for (var x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 40) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return { h: maxY - minY + 1, w: maxX - minX + 1, canvas: w };
+  }
   function numberTex(txt, color, big, outline) {
     var w = 192, h = 160, c = cv(w, h), g = c.getContext('2d');
     g.clearRect(0, 0, w, h);
@@ -189,22 +229,25 @@
     face.position.z = 0.005;
     g.add(face);
 
-    /* header balls B I N G O */
+    /* header balls B I N G O — No.013: larger ball with a big printed letter face */
     this.heads = [];
-    var ballGeo = new THREE.SphereGeometry(0.122, 24, 18);
+    var ballGeo = new THREE.SphereGeometry(HEAD_R, 30, 22);
+    /* the printed face sits on the pole plane and always draws over the ball */
+    var faceZ = 0.125 + HEAD_R - 0.012;
     for (var hc = 0; hc < 5; hc++) {
       var m = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ color: CHIP[hc], roughness: 0.28, metalness: 0.06 }));
       m.position.set((hc - 2) * PX, HEAD_Y, 0.125);
       g.add(m);
-      var disc = new THREE.Mesh(new THREE.CircleGeometry(0.072, 26),
-        new THREE.MeshBasicMaterial({ map: numberTex(COLS[hc], '#ffffff', false), transparent: true, depthWrite: false }));
-      disc.position.set(m.position.x, m.position.y, 0.245);
+      var disc = new THREE.Mesh(new THREE.PlaneGeometry(HEAD_LABEL, HEAD_LABEL),
+        new THREE.MeshBasicMaterial({ map: headTex(COLS[hc], CSS[hc], HEADDARK[hc]), transparent: true, depthTest: false, depthWrite: false }));
+      disc.renderOrder = 4;
+      disc.position.set(m.position.x, m.position.y, faceZ);
       g.add(disc);
-      var halo = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36),
+      var halo = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44),
         new THREE.MeshBasicMaterial({ map: radialTex(0.4), color: CHIP[hc], transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
       halo.position.set(m.position.x, m.position.y, 0.02);
       g.add(halo);
-      this.heads.push(m);
+      this.heads.push({ ball: m, disc: disc });
     }
 
     /* tiles + chips */
@@ -454,9 +497,11 @@
     this.group.rotation.x = -0.30 + (reduced ? 0 : (1 - dealT) * 0.18);
     this.group.scale.setScalar(1 + (reduced ? 0 : Math.sin(now / 1100) * 0.004));
 
-    /* header bob */
+    /* header bob (ball, face and letter float together) */
     for (var h = 0; h < this.heads.length; h++) {
-      this.heads[h].position.y = HEAD_Y + (reduced ? 0 : Math.sin(now / 760 + h * 0.9) * 0.012);
+      var hd = this.heads[h];
+      var hy = HEAD_Y + (reduced ? 0 : Math.sin(now / 760 + h * 0.9) * 0.012);
+      hd.ball.position.y = hy; hd.disc.position.y = hy;
     }
   };
 
@@ -825,6 +870,17 @@
     sync: function (st) { sync(st); },
     ready: function () { return ready; },
     refresh: function () { place(); wake(); },
+    /* No.013 header letter measurements for the browser acceptance test */
+    headMetrics: function () {
+      var ink = letterInk('B');
+      return {
+        radius: HEAD_R, faceRadius: HEAD_FACE, labelSize: HEAD_LABEL, fontPx: HEAD_FONT,
+        canvas: ink.canvas, inkHeight: ink.h, inkWidth: ink.w,
+        inkHeightPct: +(ink.h / ink.canvas).toFixed(3),
+        worldInk: +(HEAD_LABEL * ink.h / ink.canvas).toFixed(3),
+        worldFace: +(HEAD_LABEL * 184 / ink.canvas).toFixed(3)
+      };
+    },
     /* read-only snapshot used by the browser acceptance test */
     stats: function () {
       return {
